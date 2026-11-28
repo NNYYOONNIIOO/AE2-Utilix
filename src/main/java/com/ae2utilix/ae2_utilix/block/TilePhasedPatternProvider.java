@@ -35,23 +35,13 @@ public class TilePhasedPatternProvider extends TilePatternProvider implements IP
      * return card knows what to look for in the target block.
      */
     public void rememberExpectedOutputs(ae2.api.crafting.IPatternDetails pattern) {
-        this.ae2utilix$returnTracker.remember(pattern);
+        if (!this.ae2utilix$returnTracker.remember(pattern, this.getUpgrades())) {
+            return;
+        }
         this.saveChanges();
         // A sleeping machine does not tick, so the new expectation has to wake it. It
         // goes back to sleep once the tracker has nothing left to poll.
         this.getMainNode().ifPresent((grid, node) -> grid.getTickManager().wakeDevice(node));
-    }
-
-    /** @return true when the installed upgrades include an active product return card. */
-    private boolean ae2utilix$hasReturnCard() {
-        for (int i = 0; i < this.getUpgrades().size(); i++) {
-            net.minecraft.item.ItemStack stack = this.getUpgrades().getStackInSlot(i);
-            if (!stack.isEmpty() && stack.getItem()
-                    instanceof com.ae2utilix.ae2_utilix.item.ItemProductReturnCard) {
-                return true;
-            }
-        }
-        return false;
     }
 
     @Override
@@ -92,12 +82,10 @@ public class TilePhasedPatternProvider extends TilePatternProvider implements IP
     private void ae2utilix$tickProductReturn(ae2.api.networking.IGridNode node) {
         // Nothing outstanding means nothing to poll. Staying idle lets the provider sleep
         // again, and the next successful pattern push wakes it up.
-        if (!this.ae2utilix$returnTracker.isWaiting()) {
+        if (!this.ae2utilix$returnTracker.isWaiting(this.getUpgrades())) {
             return;
         }
-        net.minecraft.item.ItemStack card = new net.minecraft.item.ItemStack(
-                com.ae2utilix.ae2_utilix.AE2Utilix.PRODUCT_RETURN_CARD);
-        if (this.ae2utilix$returnTracker.tick(node, card, this.getWorld(), ae2utilix$returnTargetPos())) {
+        if (this.ae2utilix$returnTracker.tick(node, this.getUpgrades(), this.getWorld(), ae2utilix$returnTargetPos())) {
             this.saveChanges();
         }
     }

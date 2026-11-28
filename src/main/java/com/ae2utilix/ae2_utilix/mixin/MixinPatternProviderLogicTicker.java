@@ -4,11 +4,9 @@ import ae2.api.networking.IGridNode;
 import ae2.api.networking.ticking.TickRateModulation;
 import ae2.api.networking.ticking.TickingRequest;
 import ae2.helpers.patternprovider.PatternProviderLogic;
-import com.ae2utilix.ae2_utilix.AE2Utilix;
 import com.ae2utilix.ae2_utilix.integration.AE2UtilixPatternProviderAccess;
 import com.ae2utilix.ae2_utilix.integration.MachineMagnetHandler;
 import com.ae2utilix.ae2_utilix.integration.ProductReturnTracker;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
@@ -72,7 +70,7 @@ public abstract class MixinPatternProviderLogicTicker {
         }
         var upgrades = this.ae2utilix$logic().getUpgrades();
         boolean hasMagnet = MachineMagnetHandler.hasMagnetCard(upgrades);
-        boolean needsPolling = this.ae2utilix$tracker().isWaiting();
+        boolean needsPolling = this.ae2utilix$tracker().isWaiting(upgrades);
         if (hasMagnet || needsPolling) {
             return new TickingRequest(original.minTickRate(), original.maxTickRate(), false);
         }
@@ -118,7 +116,8 @@ public abstract class MixinPatternProviderLogicTicker {
     private void ae2utilix$pollProductReturn(IGridNode node,
                                              CallbackInfoReturnable<TickRateModulation> cir) {
         ProductReturnTracker tracker = this.ae2utilix$tracker();
-        if (!tracker.isWaiting()) {
+        var upgrades = this.ae2utilix$logic().getUpgrades();
+        if (!tracker.isWaiting(upgrades)) {
             // Nothing outstanding: let the provider sleep again.
             return;
         }
@@ -130,13 +129,12 @@ public abstract class MixinPatternProviderLogicTicker {
         if (hostTile == null) {
             return;
         }
-        ItemStack card = new ItemStack(AE2Utilix.PRODUCT_RETURN_CARD);
         for (EnumFacing side : this.ae2utilix$access().ae2utilix$host().getTargets()) {
             if (side == null) {
                 continue;
             }
             BlockPos targetPos = hostTile.getPos().offset(side);
-            if (tracker.tick(node, card, hostTile.getWorld(), targetPos)) {
+            if (tracker.tick(node, upgrades, hostTile.getWorld(), targetPos)) {
                 this.ae2utilix$logic().saveChanges();
                 return;
             }

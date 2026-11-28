@@ -173,7 +173,9 @@ public abstract class MixinPatternProviderLogic implements com.ae2utilix.ae2_uti
             phased.rememberExpectedOutputs(pattern);
             return;
         }
-        this.ae2utilix$returnTracker.remember(pattern);
+        if (!this.ae2utilix$returnTracker.remember(pattern, this.host.getUpgrades())) {
+            return;
+        }
         // A sleeping machine does not tick, so remembering new expected outputs has to
         // wake it. It will fall asleep again once the tracker is empty.
         this.host.saveChanges();

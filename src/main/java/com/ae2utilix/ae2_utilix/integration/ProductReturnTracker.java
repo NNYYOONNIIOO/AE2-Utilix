@@ -5,10 +5,8 @@ import ae2.api.networking.IGridNode;
 import ae2.api.stacks.AEItemKey;
 import ae2.api.stacks.GenericStack;
 import ae2.api.upgrades.IUpgradeInventory;
-import ae2.core.definitions.AEItems;
 import com.ae2utilix.ae2_utilix.item.ItemProductReturnCard;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -33,10 +31,14 @@ public final class ProductReturnTracker {
     private int retryTicker;
     private int retryDelay = 1;
 
-    /** Remembers the outputs of a successfully pushed pattern and restarts the polling. */
-    public void remember(IPatternDetails pattern) {
+    /** Remembers outputs only while a return card is installed, and restarts the polling. */
+    public boolean remember(IPatternDetails pattern, IUpgradeInventory upgrades) {
+        if (!hasReturnCard(upgrades)) {
+            this.clear();
+            return false;
+        }
         if (pattern == null) {
-            return;
+            return false;
         }
         for (GenericStack output : pattern.getOutputs()) {
             if (output == null || !(output.what() instanceof AEItemKey itemKey)) {
@@ -59,33 +61,39 @@ public final class ProductReturnTracker {
         }
         this.retryTicker = 0;
         this.retryDelay = 1;
+        return this.isWaiting(upgrades);
     }
 
     /** True when the given upgrade inventory holds a product return card. */
     public static boolean hasReturnCard(IUpgradeInventory upgrades) {
+        return !findReturnCard(upgrades).isEmpty();
+    }
+
+    /** Returns the installed card itself, never a synthetic stack. */
+    private static ItemStack findReturnCard(IUpgradeInventory upgrades) {
         if (upgrades == null) {
-            return false;
+            return ItemStack.EMPTY;
         }
         for (int i = 0; i < upgrades.size(); i++) {
             ItemStack stack = upgrades.getStackInSlot(i);
             if (!stack.isEmpty() && stack.getItem() instanceof ItemProductReturnCard) {
-                return true;
+                return stack;
             }
         }
-        return false;
+        return ItemStack.EMPTY;
     }
 
     /**
      * Advances the polling by one tick.
      *
-     * @param card     a stack of the return card, used to confirm the feature is active
+     * @param upgrades the provider's actual upgrade inventory
      * @param targetPos where the products should appear
      * @return true when something was moved into the network
      */
-    public boolean tick(IGridNode gridNode, ItemStack card, World level, @Nullable BlockPos targetPos) {
-        if (!hasCard(card)) {
-            // Without the card the tracked outputs are meaningless, so drop them.
-            this.expected.clear();
+    public boolean tick(IGridNode gridNode, IUpgradeInventory upgrades, World level, @Nullable BlockPos targetPos) {
+        ItemStack card = findReturnCard(upgrades);
+        if (card.isEmpty()) {
+            this.clear();
             return false;
         }
         if (this.expected.isEmpty() || gridNode == null || level == null || targetPos == null) {
@@ -130,12 +138,17 @@ public final class ProductReturnTracker {
      * output has been collected the tracker has nothing to poll, so the machine may sleep
      * and only the next pattern push needs to wake it again.</p>
      */
-    public boolean isWaiting() {
+    public boolean isWaiting(IUpgradeInventory upgrades) {
+        if (!hasReturnCard(upgrades)) {
+            this.clear();
+        }
         return !this.expected.isEmpty();
     }
 
-    private static boolean hasCard(ItemStack card) {
-        return !card.isEmpty() && card.getItem() instanceof ItemProductReturnCard;
+    private void clear() {
+        this.expected.clear();
+        this.retryTicker = 0;
+        this.retryDelay = 1;
     }
 
     /** Every side, because the output slot of a machine can be any face. */
