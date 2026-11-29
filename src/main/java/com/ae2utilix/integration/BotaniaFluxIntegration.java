@@ -16,6 +16,9 @@ import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fml.common.Loader;
 
 import javax.annotation.Nullable;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
@@ -37,21 +40,31 @@ public final class BotaniaFluxIntegration {
     }
 
     public static boolean isManaIntegrationAvailable() {
-        return Loader.isModLoaded("botania") && Loader.isModLoaded("botania_applie");
+        return Availability.MANA;
     }
 
     public static boolean isFeIntegrationAvailable() {
-        return Loader.isModLoaded("flux_applied");
+        return Availability.FE;
+    }
+
+    private static final class Availability {
+        private static final boolean MANA = Loader.isModLoaded("botania")
+                && Loader.isModLoaded("botania_applie");
+        private static final boolean FE = Loader.isModLoaded("flux_applied");
     }
 
     public static boolean isVirtualPacket(ItemStack stack) {
-        return getMarkedType(stack) != 0 && isPacket(stack, getMarkedType(stack));
+        if (stack == null || stack.isEmpty()) return false;
+        // Native packet predicates only test the item type. Do not probe mana
+        // interfaces or energy capabilities merely to render an item count.
+        return isPacket(stack, MANA) || isPacket(stack, FE);
     }
 
     public static int getMarkedType(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 0;
         if (isManaIntegrationAvailable()
-                && (isPacket(stack, MANA) || isInstance(stack, "vazkii.botania.api.mana.IManaItem"))) {
+                && (isPacket(stack, MANA) || (PacketTypes.MANA_ITEM != null
+                && PacketTypes.MANA_ITEM.isInstance(stack.getItem())))) {
             return MANA;
         }
         if (isFeIntegrationAvailable()
@@ -99,14 +112,11 @@ public final class BotaniaFluxIntegration {
 
     @Nullable
     public static ItemStack getPacketStack(int type) {
-        if ((type == MANA && !isManaIntegrationAvailable())
-                || (type == FE && !isFeIntegrationAvailable())) return null;
-        String className = type == MANA
-                ? "nyonio.item.ItemManaPacket" : "com.flux_applied.item.ItemFluxPacket";
+        MethodHandle factory = type == MANA ? PacketFactories.MANA
+                : type == FE ? PacketFactories.FE : null;
+        if (factory == null) return null;
         try {
-            Class<?> itemClass = Class.forName(className);
-            Object result = itemClass.getMethod("create", long.class).invoke(null, 0L);
-            return result instanceof ItemStack ? (ItemStack) result : null;
+            return (ItemStack) factory.invokeExact(0L);
         } catch (Throwable ignored) {
             return null;
         }
@@ -260,23 +270,44 @@ public final class BotaniaFluxIntegration {
     }
 
     private static boolean isPacket(ItemStack stack, int type) {
-        String className = type == MANA
-                ? "nyonio.item.ItemManaPacket" : "com.flux_applied.item.ItemFluxPacket";
-        try {
-            Class<?> itemClass = Class.forName(className);
-            return Boolean.TRUE.equals(itemClass.getMethod(
-                    type == MANA ? "isManaPacket" : "isFluxPacket", ItemStack.class)
-                    .invoke(null, stack));
-        } catch (Throwable ignored) {
-            return false;
+        Class<?> itemClass = type == MANA ? PacketTypes.MANA_PACKET : PacketTypes.FE_PACKET;
+        return itemClass != null && itemClass.isInstance(stack.getItem());
+    }
+
+    private static final class PacketTypes {
+        private static final Class<?> MANA_PACKET = loadType(isManaIntegrationAvailable(),
+                "nyonio.item.ItemManaPacket");
+        private static final Class<?> FE_PACKET = loadType(isFeIntegrationAvailable(),
+                "com.flux_applied.item.ItemFluxPacket");
+        private static final Class<?> MANA_ITEM = loadType(isManaIntegrationAvailable(),
+                "vazkii.botania.api.mana.IManaItem");
+
+        @Nullable
+        private static Class<?> loadType(boolean available, String name) {
+            if (available) {
+                try {
+                    return Class.forName(name);
+                } catch (Throwable ignored) {
+                }
+            }
+            return null;
         }
     }
 
-    private static boolean isInstance(ItemStack stack, String className) {
-        try {
-            return Class.forName(className).isInstance(stack.getItem());
-        } catch (Throwable ignored) {
-            return false;
+    private static final class PacketFactories {
+        private static final MethodHandle MANA = findFactory(PacketTypes.MANA_PACKET);
+        private static final MethodHandle FE = findFactory(PacketTypes.FE_PACKET);
+
+        @Nullable
+        private static MethodHandle findFactory(@Nullable Class<?> type) {
+            if (type != null) {
+                try {
+                    return MethodHandles.publicLookup().findStatic(type, "create",
+                            MethodType.methodType(ItemStack.class, long.class));
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+            return null;
         }
     }
 

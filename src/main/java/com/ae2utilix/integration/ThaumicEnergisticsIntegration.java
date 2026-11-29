@@ -15,6 +15,12 @@ import net.minecraftforge.fml.common.Loader;
 import javax.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /** Optional, class-loader safe entry point for Thaumic Energistics. */
 public final class ThaumicEnergisticsIntegration {
@@ -25,7 +31,12 @@ public final class ThaumicEnergisticsIntegration {
     }
 
     public static boolean isAvailable() {
-        return Loader.isModLoaded("thaumcraft") && Loader.isModLoaded("thaumicenergistics");
+        return Availability.AVAILABLE;
+    }
+
+    private static final class Availability {
+        private static final boolean AVAILABLE = Loader.isModLoaded("thaumcraft")
+                && Loader.isModLoaded("thaumicenergistics");
     }
 
     public static boolean isEssentiaChannel(IStorageChannel<?> channel) {
@@ -42,9 +53,30 @@ public final class ThaumicEnergisticsIntegration {
     /** Only accepts virtual aspect marker items, never filled containers. */
     @Nullable
     public static String getAspectTagFromMarker(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !isAvailable()) return null;
-        Object value = invoke("getAspectTagFromMarker", stack);
-        return value instanceof String && !((String) value).isEmpty() ? (String) value : null;
+        if (stack == null || stack.isEmpty()) return null;
+        try {
+            String tag = AspectMarkerReader.READER.apply(stack);
+            return tag == null || tag.isEmpty() ? null : tag;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Bind the typed reader once; rendering then uses an ordinary function call. */
+    private static final class AspectMarkerReader {
+        private static final Function<ItemStack, String> READER = loadReader();
+
+        @SuppressWarnings("unchecked")
+        private static Function<ItemStack, String> loadReader() {
+            if (isAvailable()) {
+                try {
+                    return (Function<ItemStack, String>) Class.forName(OPTIONAL_IMPL)
+                            .getMethod("getAspectMarkerReader").invoke(null);
+                } catch (Throwable ignored) {
+                }
+            }
+            return stack -> null;
+        }
     }
 
     /** Resolves custom ThE JEI ingredients such as EssentiaStack as well as ItemStack. */
@@ -197,16 +229,46 @@ public final class ThaumicEnergisticsIntegration {
 
     private static Object invoke(String name, Object... args) {
         try {
-            Class<?> type = Class.forName(OPTIONAL_IMPL);
-            for (Method method : type.getMethods()) {
-                if (!Modifier.isStatic(method.getModifiers()) || !method.getName().equals(name)
-                        || method.getParameterTypes().length != args.length
-                        || !matches(method.getParameterTypes(), args)) continue;
-                return method.invoke(null, args);
+            List<CachedMethod> methods = OptionalMethods.METHODS.get(name);
+            if (methods == null) return null;
+            for (CachedMethod method : methods) {
+                if (method.parameterTypes.length != args.length
+                        || !matches(method.parameterTypes, args)) continue;
+                return method.method.invoke(null, args);
             }
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** Initialized lazily so absent optional mods never load their implementation. */
+    private static final class OptionalMethods {
+        private static final Map<String, List<CachedMethod>> METHODS = loadMethods();
+
+        private static Map<String, List<CachedMethod>> loadMethods() {
+            try {
+                Map<String, List<CachedMethod>> methods = new HashMap<>();
+                for (Method method : Class.forName(OPTIONAL_IMPL).getMethods()) {
+                    if (!Modifier.isStatic(method.getModifiers())) continue;
+                    methods.computeIfAbsent(method.getName(), key -> new ArrayList<>())
+                            .add(new CachedMethod(method));
+                }
+                return methods;
+            } catch (Throwable ignored) {
+                // Cache failed lookups too, rather than retrying them every frame.
+                return Collections.emptyMap();
+            }
+        }
+    }
+
+    private static final class CachedMethod {
+        private final Method method;
+        private final Class<?>[] parameterTypes;
+
+        private CachedMethod(Method method) {
+            this.method = method;
+            this.parameterTypes = method.getParameterTypes();
+        }
     }
 
     private static boolean matches(Class<?>[] types, Object[] args) {

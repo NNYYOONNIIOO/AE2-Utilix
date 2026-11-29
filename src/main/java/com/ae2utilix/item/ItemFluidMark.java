@@ -159,8 +159,18 @@ public class ItemFluidMark extends Item {
     }
 
     public static boolean isVirtualMark(ItemStack stack) {
-        return isFluidMark(stack) || isGasMark(stack) || isManaMark(stack) || isFeMark(stack)
-                || isEssentiaMark(stack);
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.getItem() == AE2Utilix.FLUID_MARK) {
+            NBTTagCompound tag = stack.getSubCompound(MARK_TAG);
+            return tag != null && (FluidRegistry.getFluid(tag.getString("Fluid")) != null
+                    || !tag.getString(GAS_KEY).isEmpty() || tag.getBoolean(MANA_KEY)
+                    || tag.getBoolean(FE_KEY) || !tag.getString(ESSENTIA_KEY).isEmpty());
+        }
+        if (stack.getItem() instanceof appeng.fluids.items.FluidDummyItem) {
+            return ((appeng.fluids.items.FluidDummyItem) stack.getItem()).getFluidStack(stack) != null;
+        }
+        return com.ae2utilix.integration.ThaumicEnergisticsIntegration
+                .getAspectTagFromMarker(stack) != null;
     }
 
     @Override

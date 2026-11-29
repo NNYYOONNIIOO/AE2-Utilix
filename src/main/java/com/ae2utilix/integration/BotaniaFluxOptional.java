@@ -23,7 +23,6 @@ import com.flux_applied.item.ItemFluxPacket;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.fml.common.Loader;
 import nyonio.ae2.ManaStack;
 import nyonio.ae2.ManaStorageChannel;
 import nyonio.item.ItemManaPacket;
@@ -46,11 +45,11 @@ public final class BotaniaFluxOptional {
     }
 
     public static boolean isManaIntegrationAvailable() {
-        return Loader.isModLoaded("botania") && Loader.isModLoaded("botania_applie");
+        return BotaniaFluxIntegration.isManaIntegrationAvailable();
     }
 
     public static boolean isFeIntegrationAvailable() {
-        return Loader.isModLoaded("flux_applied");
+        return BotaniaFluxIntegration.isFeIntegrationAvailable();
     }
 
     public static boolean isVirtualPacket(ItemStack stack) {

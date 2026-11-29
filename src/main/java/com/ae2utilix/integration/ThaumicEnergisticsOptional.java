@@ -23,7 +23,6 @@ import com.ae2utilix.item.ItemFluidMark;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
-import net.minecraftforge.fml.common.Loader;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
 import thaumcraft.api.aspects.IAspectContainer;
@@ -40,6 +39,7 @@ import javax.annotation.Nullable;
 import java.util.Map;
 import java.lang.reflect.Proxy;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 
 /** Direct Thaumic Energistics implementation, only loaded when both mods exist. */
 public final class ThaumicEnergisticsOptional {
@@ -59,7 +59,11 @@ public final class ThaumicEnergisticsOptional {
     }
 
     public static boolean isAvailable() {
-        return Loader.isModLoaded("thaumcraft") && Loader.isModLoaded("thaumicenergistics");
+        return ThaumicEnergisticsIntegration.isAvailable();
+    }
+
+    public static Function<ItemStack, String> getAspectMarkerReader() {
+        return ThaumicEnergisticsOptional::getAspectTagFromMarker;
     }
 
     public static boolean isEssentiaChannel(IStorageChannel<?> channel) {
