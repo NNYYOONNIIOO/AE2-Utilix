@@ -6,7 +6,10 @@ import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.IGridMultiblock;
 import appeng.api.networking.energy.IEnergyGrid;
+import appeng.api.networking.pathing.ControllerState;
+import appeng.api.networking.pathing.IPathingGrid;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 import appeng.api.util.AECableType;
@@ -16,6 +19,7 @@ import appeng.core.AEConfig;
 import appeng.me.GridConnection;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
+import appeng.me.pathfinding.IPathItem;
 import appeng.tile.networking.TileCableBus;
 import com.ae2utilix.AE2Utilix;
 import com.ae2utilix.block.TileMEChannelCaller;
@@ -35,6 +39,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -940,7 +945,6 @@ public final class MEChannelCallerNetwork {
         private void refreshMetrics() {
             int senders = 0;
             int receivers = 0;
-            int granted = 0;
             int supplied = 0;
             for (Port port : ports) {
                 if (port.spec.sender) {
@@ -948,10 +952,9 @@ public final class MEChannelCallerNetwork {
                     supplied += port.usedChannels();
                 } else {
                     receivers++;
-                    granted += port.usedChannels();
                 }
             }
-            this.occupied = granted;
+            this.occupied = countReceiverChannels();
             // The reported limit is what the caller side can really be fed, as worked out
             // for this pass by the shared controller face accounting.
             this.maxChannels = totalProvided();
@@ -962,6 +965,127 @@ public final class MEChannelCallerNetwork {
             this.overloaded = senders > 0 && receivers > 0
                     && supplied >= maxChannels
                     && requestedCapacity() > supplied;
+        }
+
+        /**
+         * Ad-hoc grids have one shared channel pool, including the machines at both
+         * ends of a wireless link. AE2 repeats that pool's usage on every connection:
+         * count it once per grid, not once per face or only for receiver-side machines.
+         * Controller grids instead count consumers actually routed through our links.
+         */
+        private int countReceiverChannels() {
+            if (links.isEmpty()) {
+                return 0;
+            }
+            Set<IGridNode> boundaries = Collections.newSetFromMap(
+                    new IdentityHashMap<IGridNode, Boolean>());
+            Set<IGridNode> senders = Collections.newSetFromMap(
+                    new IdentityHashMap<IGridNode, Boolean>());
+            Set<IGridNode> visited = Collections.newSetFromMap(
+                    new IdentityHashMap<IGridNode, Boolean>());
+            Set<IGridNode> counted = Collections.newSetFromMap(
+                    new IdentityHashMap<IGridNode, Boolean>());
+            List<IGridNode> receivers = new ArrayList<IGridNode>();
+            Map<IGrid, Integer> adHocUsage = new IdentityHashMap<IGrid, Integer>();
+            ArrayDeque<IGridNode> queue = new ArrayDeque<IGridNode>();
+            for (Port port : ports) {
+                IGridNode node = port.node();
+                if (node != null) {
+                    boundaries.add(node);
+                    if (port.spec.sender) {
+                        senders.add(node);
+                    }
+                }
+                IGridNode owner = port.spec.owner.getProxy().getNode();
+                if (owner != null) {
+                    boundaries.add(owner);
+                }
+                if (port.spec.sender) {
+                    boundaries.add(port.spec.target);
+                } else if (port.spec.target != null) {
+                    IGrid grid = gridOfNode(node);
+                    IPathingGrid pathing = grid == null ? null : grid.getCache(IPathingGrid.class);
+                    if (pathing != null && pathing.getControllerState() == ControllerState.NO_CONTROLLER) {
+                        Integer used = adHocUsage.get(grid);
+                        adHocUsage.put(grid, Math.max(used == null ? 0 : used, port.usedChannels()));
+                    } else if (pathing != null
+                            && pathing.getControllerState() == ControllerState.CONTROLLER_ONLINE) {
+                        receivers.add(port.spec.target);
+                    }
+                }
+            }
+
+            // In a controller grid, follow AE2's real route instead of assuming that
+            // every online device near a receiver is supplied by this UUID. Cache the
+            // shared tails so the same cable path is not walked for every machine.
+            Map<IPathItem, Boolean> routes = new IdentityHashMap<IPathItem, Boolean>();
+            for (IGridConnection link : links) {
+                if (link instanceof IPathItem) {
+                    IPathItem path = (IPathItem) link;
+                    routes.put(path, senders.contains(path.getControllerRoute()));
+                }
+            }
+            int channels = 0;
+            for (int used : adHocUsage.values()) {
+                channels += used;
+            }
+            for (IGridNode receiver : receivers) {
+                if (boundaries.contains(receiver) || !visited.add(receiver)) {
+                    continue;
+                }
+                queue.add(receiver);
+                while (!queue.isEmpty()) {
+                    IGridNode node = queue.remove();
+                    if (node.hasFlag(GridFlags.REQUIRE_CHANNEL) && node.meetsChannelRequirements()
+                            && receivesThroughLink(node, routes) && countConsumer(node, counted)) {
+                        channels++;
+                    }
+                    for (IGridConnection connection : node.getConnections()) {
+                        IGridNode other = connection.getOtherSide(node);
+                        if (other != null && !boundaries.contains(other) && visited.add(other)) {
+                            queue.add(other);
+                        }
+                    }
+                }
+            }
+            return channels;
+        }
+
+        private boolean countConsumer(IGridNode node, Set<IGridNode> counted) {
+            if (!counted.add(node)) {
+                return false;
+            }
+            if (node.hasFlag(GridFlags.MULTIBLOCK) && node.getGridBlock() instanceof IGridMultiblock) {
+                Iterator<IGridNode> members = ((IGridMultiblock) node.getGridBlock()).getMultiblockNodes();
+                while (members.hasNext()) {
+                    counted.add(members.next());
+                }
+            }
+            return true;
+        }
+
+        private boolean receivesThroughLink(IGridNode node, Map<IPathItem, Boolean> routes) {
+            if (!(node instanceof IPathItem)) {
+                return false;
+            }
+            List<IPathItem> path = new ArrayList<IPathItem>();
+            Set<IPathItem> visited = Collections.newSetFromMap(
+                    new IdentityHashMap<IPathItem, Boolean>());
+            IPathItem step = (IPathItem) node;
+            boolean received = false;
+            while (step != null && visited.add(step)) {
+                Boolean cached = routes.get(step);
+                if (cached != null) {
+                    received = cached;
+                    break;
+                }
+                path.add(step);
+                step = step.getControllerRoute();
+            }
+            for (IPathItem item : path) {
+                routes.put(item, received);
+            }
+            return received;
         }
 
         /** Sum of what the source side can feed into the touched sender faces. */
