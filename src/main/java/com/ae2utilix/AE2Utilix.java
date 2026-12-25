@@ -1,6 +1,8 @@
 package com.ae2utilix;
 
 import com.ae2utilix.block.BlockCrystalGrowthChamber;
+import com.ae2utilix.block.BlockW2WIOPort;
+import com.ae2utilix.block.TileW2WIOPort;
 import com.ae2utilix.block.BlockPhaseInterface;
 import com.ae2utilix.block.BlockCommonInterfaceAlternate;
 import com.ae2utilix.block.TileCrystalGrowthChamber;
@@ -53,7 +55,7 @@ import org.apache.logging.log4j.Logger;
 public class AE2Utilix implements IGuiHandler {
     public static final String MODID = "ae2_utilix";
     public static final String NAME = "AE2\u5B9E\u7528\u5668\u68B0";
-    public static final String VERSION = "1.3.2";
+    public static final String VERSION = "1.4.0";
 
     @Mod.Instance(AE2Utilix.MODID)
     public static AE2Utilix INSTANCE;
@@ -97,6 +99,7 @@ public class AE2Utilix implements IGuiHandler {
     public static final BlockPhaseInterface BLOCK_PHASE_INTERFACE = new BlockPhaseInterface();
     public static final BlockCommonInterfaceAlternate BLOCK_COMMON_INTERFACE_ALTERNATE = new BlockCommonInterfaceAlternate();
     public static final BlockCrystalGrowthChamber BLOCK_CRYSTAL_GROWTH_CHAMBER = new BlockCrystalGrowthChamber();
+    public static BlockW2WIOPort BLOCK_W2W_IO_PORT;
 
     public static final BlockStorageTerminal BLOCK_STORAGE_TERMINAL = new BlockStorageTerminal();
     public static final BlockCraftingTerminal BLOCK_CRAFTING_TERMINAL = new BlockCraftingTerminal();
@@ -144,6 +147,13 @@ public class AE2Utilix implements IGuiHandler {
             GameRegistry.registerTileEntity(TileCrystalGrowthChamber.class, MODID + ":crystal_growth_chamber");
         }
 
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            BLOCK_W2W_IO_PORT = new BlockW2WIOPort();
+            Item port = new AEBaseItemBlock(BLOCK_W2W_IO_PORT).setRegistryName(BLOCK_W2W_IO_PORT.getRegistryName());
+            registerBlockAndItem(BLOCK_W2W_IO_PORT, port);
+            GameRegistry.registerTileEntity(TileW2WIOPort.class, BLOCK_W2W_IO_PORT.getRegistryName());
+        }
+
         if (AE2UtilixConfig.registerMEChannelCaller) {
             // Everything about the caller lives behind this one call, so disabling the
             // option never loads its classes nor registers half of them.
@@ -181,6 +191,10 @@ public class AE2Utilix implements IGuiHandler {
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            AEBaseTile.registerTileItem(TileW2WIOPort.class,
+                    new BlockStackSrc(BLOCK_W2W_IO_PORT, 0, ActivityState.Enabled));
+        }
         if (AE2UtilixConfig.registerPhaseInterface) {
             AEBaseTile.registerTileItem(TilePhaseInterface.class,
                     new BlockStackSrc(BLOCK_PHASE_INTERFACE, 0, ActivityState.Enabled));
@@ -221,6 +235,10 @@ public class AE2Utilix implements IGuiHandler {
 
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            Upgrades.SPEED.registerItem(new ItemStack(BLOCK_W2W_IO_PORT), TileW2WIOPort.UPGRADE_SLOTS);
+            Upgrades.REDSTONE.registerItem(new ItemStack(BLOCK_W2W_IO_PORT), 1);
+        }
         if (AE2UtilixConfig.registerCrystalGrowthChamber) {
             CrystalGrowthRecipes.init();
         }
@@ -396,6 +414,10 @@ public class AE2Utilix implements IGuiHandler {
                     net.minecraft.util.EnumFacing.values()[sideIndex]);
             return bus == null ? null : new com.ae2utilix.gui.ContainerCommonBus(player.inventory, bus);
         }
+        if (AE2UtilixConfig.registerW2WIOPort && ID == BlockW2WIOPort.GUI_ID && te instanceof TileW2WIOPort) {
+            TileW2WIOPort port = (TileW2WIOPort) te;
+            return port.canConfigure(player) ? new com.ae2utilix.gui.ContainerW2WIOPort(player.inventory, port) : null;
+        }
         if (te instanceof TileCrystalGrowthChamber) {
             return new com.ae2utilix.gui.ContainerCrystalGrowthChamber(player.inventory,
                     (com.ae2utilix.block.TileCrystalGrowthChamber) te);
@@ -457,6 +479,9 @@ public class AE2Utilix implements IGuiHandler {
             com.ae2utilix.parts.PartCommonBus bus = PartCommonBus.findPart(te,
                     net.minecraft.util.EnumFacing.values()[sideIndex]);
             return bus == null ? null : new com.ae2utilix.gui.GuiCommonBus(player.inventory, bus);
+        }
+        if (AE2UtilixConfig.registerW2WIOPort && ID == BlockW2WIOPort.GUI_ID && te instanceof TileW2WIOPort) {
+            return new com.ae2utilix.gui.GuiW2WIOPort(player.inventory, (TileW2WIOPort) te);
         }
         if (te instanceof com.ae2utilix.block.TileCrystalGrowthChamber) {
             return new com.ae2utilix.gui.GuiCrystalGrowthChamber(player.inventory,

@@ -2,6 +2,7 @@ package com.ae2utilix.client;
 
 import appeng.client.render.model.AutoRotatingModel;
 import com.ae2utilix.AE2Utilix;
+import com.ae2utilix.AE2UtilixConfig;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -9,6 +10,7 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.ModelBakeEvent;
+import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.client.model.IModel;
 import net.minecraftforge.client.model.ModelLoaderRegistry;
 import net.minecraftforge.common.model.TRSRTransformation;
@@ -29,7 +31,19 @@ public class ModelBakeHandler {
     };
 
     @SubscribeEvent
+    public void onTextureStitch(TextureStitchEvent.Pre event) {
+        if (AE2UtilixConfig.registerW2WIOPort) W2WPortModel.stitch(event.getMap());
+    }
+
+    @SubscribeEvent
     public void onModelBake(ModelBakeEvent event) {
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            for (String variant : new String[] { "powered=false", "powered=true" }) {
+                ModelResourceLocation location = new ModelResourceLocation(AE2Utilix.BLOCK_W2W_IO_PORT.getRegistryName(), variant);
+                IBakedModel base = event.getModelRegistry().getObject(location);
+                if (base != null) event.getModelRegistry().putObject(location, new W2WPortModel(base));
+            }
+        }
         for (ModelResourceLocation location : event.getModelRegistry().getKeys()) {
             if (!location.getResourceDomain().equals(AE2Utilix.MODID)) continue;
             if (!ORIENTED_BLOCKS.contains(location.getResourcePath())) continue;

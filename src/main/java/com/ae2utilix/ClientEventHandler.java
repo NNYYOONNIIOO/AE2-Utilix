@@ -19,6 +19,10 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public static void registerModels(ModelRegistryEvent event) {
+        if (AE2UtilixConfig.registerW2WIOPort && AE2Utilix.BLOCK_W2W_IO_PORT != null) {
+            ModelLoader.setCustomModelResourceLocation(Item.getItemFromBlock(AE2Utilix.BLOCK_W2W_IO_PORT), 0,
+                    new ModelResourceLocation(AE2Utilix.BLOCK_W2W_IO_PORT.getRegistryName(), "inventory"));
+        }
         if (AE2UtilixConfig.registerFluidMark) {
             ModelLoaderRegistry.registerLoader(new FluidMarkModel.Loader());
             ModelLoader.setCustomModelResourceLocation(AE2Utilix.FLUID_MARK, 0,

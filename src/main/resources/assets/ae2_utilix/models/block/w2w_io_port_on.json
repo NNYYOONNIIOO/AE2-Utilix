@@ -1,0 +1,7 @@
+{
+  "parent": "ae2_utilix:block/w2w_io_port",
+  "textures": {
+    "side": "ae2_utilix:blocks/w2w_io_port_side_on",
+    "end": "ae2_utilix:blocks/w2w_io_port_top_on"
+  }
+}

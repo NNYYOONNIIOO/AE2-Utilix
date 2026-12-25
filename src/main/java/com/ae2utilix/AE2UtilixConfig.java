@@ -32,6 +32,7 @@ public static boolean renderFloatingItem = true;
     public static boolean registerFluixResonancePivotCore = true;
     public static boolean registerPackerAndDevicePackage = true;
     public static boolean registerMEChannelCaller = true;
+    public static boolean registerW2WIOPort = true;
 
     private static File loadedFile;
 
@@ -95,6 +96,8 @@ public static boolean renderFloatingItem = true;
                     "Register the Packer and Device Package as a bound item group.");
             registerMEChannelCaller = config.getBoolean("registerMEChannelCaller", "registration", true,
                     "Register the ME Channel Caller and its switchable channel transport support.");
+            registerW2WIOPort = config.getBoolean("registerW2WIOPort", "registration", true,
+                    "Register the Network-to-Network I/O Port and its upgrade support.");
         } finally {
             if (config.hasChanged()) {
                 config.save();
