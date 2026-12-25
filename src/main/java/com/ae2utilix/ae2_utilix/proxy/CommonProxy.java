@@ -2,7 +2,10 @@ package com.ae2utilix.ae2_utilix.proxy;
 
 import com.ae2utilix.ae2_utilix.AE2Utilix;
 import com.ae2utilix.ae2_utilix.block.TileCrystalGrowthChamber;
+import com.ae2utilix.ae2_utilix.block.TileW2WIOPort;
+import com.ae2utilix.ae2_utilix.config.AE2UtilixConfig;
 import com.ae2utilix.ae2_utilix.gui.ContainerCrystalGrowthChamber;
+import com.ae2utilix.ae2_utilix.gui.ContainerW2WIOPort;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
@@ -17,6 +20,7 @@ public class CommonProxy implements IProxy, IGuiHandler {
 
     /** GUI id of the crystal growth chamber. */
     public static final int GUI_CRYSTAL_GROWTH_CHAMBER = 0;
+    public static final int GUI_W2W_IO_PORT = 40;
 
     @Override
     public void preInit(FMLPreInitializationEvent event) {
@@ -41,6 +45,10 @@ public class CommonProxy implements IProxy, IGuiHandler {
 
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == GUI_W2W_IO_PORT && AE2UtilixConfig.registerW2WIOPort
+                && world.getTileEntity(new BlockPos(x, y, z)) instanceof TileW2WIOPort port) {
+            return port.canConfigure(player) ? new ContainerW2WIOPort(player.inventory, port) : null;
+        }
         if (id != GUI_CRYSTAL_GROWTH_CHAMBER) {
             return null;
         }

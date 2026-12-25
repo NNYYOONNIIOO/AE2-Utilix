@@ -1,0 +1,7 @@
+{
+  "parent": "block/cube_column",
+  "textures": {
+    "side": "ae2_utilix:blocks/w2w_io_port_side",
+    "end": "ae2_utilix:blocks/w2w_io_port_top"
+  }
+}

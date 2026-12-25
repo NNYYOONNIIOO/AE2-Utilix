@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "powered=false": { "model": "ae2_utilix:w2w_io_port" },
+    "powered=true": { "model": "ae2_utilix:w2w_io_port_on" }
+  }
+}

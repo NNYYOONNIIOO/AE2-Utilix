@@ -26,6 +26,7 @@ public static boolean renderFloatingItem = true;
     public static boolean registerCouplingStaff = true;
     public static boolean registerMatterDecomposer = true;
     public static boolean registerMEChannelCaller = true;
+    public static boolean registerW2WIOPort = true;
 
     /**
      * Re-connects a machine's grid node when AE2's tick manager stopped ticking its network.
@@ -88,6 +89,8 @@ public static boolean renderFloatingItem = true;
                     "Register the Matter Decomposer.");
             registerMEChannelCaller = config.getBoolean("registerMEChannelCaller", "registration", true,
                     "Register the ME Channel Caller and its switchable channel transport support.");
+            registerW2WIOPort = config.getBoolean("registerW2WIOPort", "registration", true,
+                    "Register the Network I/O Port for moving items between separate ME networks.");
             autoRepairGridTick = config.getBoolean("autoRepairGridTick", "common", true,
                     "Rebuild a machine's grid node when the AE2 grid tick manager stopped ticking its network."
                             + " Fixes machines, export buses and other devices going dead after loading a world.");

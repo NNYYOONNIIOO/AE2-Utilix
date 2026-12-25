@@ -1,6 +1,8 @@
 package com.ae2utilix.ae2_utilix.registry;
 
 import com.ae2utilix.ae2_utilix.AE2Utilix;
+import com.ae2utilix.ae2_utilix.block.BlockW2WIOPort;
+import com.ae2utilix.ae2_utilix.block.TileW2WIOPort;
 import com.ae2utilix.ae2_utilix.config.AE2UtilixConfig;
 import net.minecraft.item.Item;
 import net.minecraftforge.fml.common.registry.GameRegistry;
@@ -38,6 +40,10 @@ public final class ModRegistry {
         if (AE2UtilixConfig.registerCrystalGrowthChamber) {
             registerBlock(AE2Utilix.BLOCK_CRYSTAL_GROWTH_CHAMBER, "crystal_growth_chamber");
             registerTile("crystal_growth_chamber", com.ae2utilix.ae2_utilix.block.TileCrystalGrowthChamber.class);
+        }
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            registerBlock(BlockW2WIOPort.INSTANCE, BlockW2WIOPort.ID);
+            registerTile(BlockW2WIOPort.ID, TileW2WIOPort.class);
         }
         if (AE2UtilixConfig.registerBlockStorageBus) {
             registerItem(AE2Utilix.BLOCK_STORAGE_BUS);

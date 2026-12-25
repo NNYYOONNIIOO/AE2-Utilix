@@ -2,7 +2,11 @@ package com.ae2utilix.ae2_utilix.proxy;
 
 import com.ae2utilix.ae2_utilix.AE2Utilix;
 import com.ae2utilix.ae2_utilix.Reference;
+import com.ae2utilix.ae2_utilix.block.BlockW2WIOPort;
+import com.ae2utilix.ae2_utilix.block.TileW2WIOPort;
+import com.ae2utilix.ae2_utilix.client.W2WPortModel;
 import com.ae2utilix.ae2_utilix.config.AE2UtilixConfig;
+import com.ae2utilix.ae2_utilix.gui.GuiW2WIOPort;
 import net.minecraft.client.renderer.block.model.ModelResourceLocation;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.BlockPos;
@@ -43,6 +47,10 @@ public class ClientProxy extends CommonProxy {
 
     @Override
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == GUI_W2W_IO_PORT && AE2UtilixConfig.registerW2WIOPort
+                && world.getTileEntity(new BlockPos(x, y, z)) instanceof TileW2WIOPort port) {
+            return new GuiW2WIOPort(player.inventory, port);
+        }
         if (id != GUI_CRYSTAL_GROWTH_CHAMBER) {
             return null;
         }
@@ -56,6 +64,10 @@ public class ClientProxy extends CommonProxy {
 
     @SubscribeEvent
     public static void registerModels(ModelRegistryEvent event) {
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            registerItemModel(Item.getItemFromBlock(BlockW2WIOPort.INSTANCE), BlockW2WIOPort.ID);
+            W2WPortModel.register();
+        }
         if (AE2UtilixConfig.registerProductReturnCard) {
             registerItemModel(AE2Utilix.PRODUCT_RETURN_CARD, "product_return_card");
         }

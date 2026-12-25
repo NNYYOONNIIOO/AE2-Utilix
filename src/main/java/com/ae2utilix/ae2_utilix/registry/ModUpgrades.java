@@ -7,6 +7,8 @@ import ae2.core.definitions.AEParts;
 import ae2.core.localization.GuiText;
 import com.ae2utilix.ae2_utilix.AE2Utilix;
 import com.ae2utilix.ae2_utilix.block.TileCrystalGrowthChamber;
+import com.ae2utilix.ae2_utilix.block.BlockW2WIOPort;
+import com.ae2utilix.ae2_utilix.block.TileW2WIOPort;
 import com.ae2utilix.ae2_utilix.config.AE2UtilixConfig;
 import com.ae2utilix.ae2_utilix.upgrade.ModUpgradeRegistry;
 import net.minecraft.item.Item;
@@ -65,6 +67,11 @@ public final class ModUpgrades {
         }
         registerMagnetCard();
         registerCrystalGrowthChamberCards();
+        if (AE2UtilixConfig.registerW2WIOPort) {
+            Item port = Item.getItemFromBlock(BlockW2WIOPort.INSTANCE);
+            Upgrades.add(AEItems.SPEED_CARD.item(), port, TileW2WIOPort.UPGRADE_SLOTS);
+            Upgrades.add(AEItems.REDSTONE_CARD.item(), port, 1);
+        }
     }
 
     /**

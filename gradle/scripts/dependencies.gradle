@@ -1,4 +1,13 @@
 repositories {
+    // Resolve only this module from the checked-in jar. Unimined needs module coordinates
+    // to remap it, but a separate installation in the user's Maven cache isn't necessary.
+    ivy {
+        name = 'BundledSupergiant'
+        url = uri('libs')
+        patternLayout { artifact 'AppliedEnergistics2-Supergiant-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'ae2', 'supergiant' }
+    }
     // Other repositories described by default:
     // CleanroomMC: https://maven.cleanroommc.com
     maven {
@@ -28,15 +37,10 @@ dependencies {
 
     modDevImplementation 'mezz:jei:4.35.0:dev'
 
-    // Applied Energistics 2 - Supergiant (Cleanroom edition). The local jar is the
-    // replacement for the old ae2uel dependency; it provides the whole ae2.* package.
-    // Applied Energistics 2 - Supergiant ships the whole ae2.* package. Local jars must be
-    // declared through the modCompileOnly/modRuntimeOnly pair, otherwise Unimined never puts
-    // them on the compile classpath.
-    // Installed into the local Maven repository as ae2:supergiant:1.0.16, because Unimined
-    // only accepts mod dependencies that resolve through a repository.
-    modCompileOnly 'ae2:supergiant:1.0.16'
-    modRuntimeOnly 'ae2:supergiant:1.0.16'
+    // Applied Energistics 2 - Supergiant (Cleanroom edition).
+    def supergiant = 'ae2:supergiant:1.2.8'
+    modCompileOnly supergiant
+    modRuntimeOnly supergiant
 
     // Optional integrations that still have Cleanroom builds available.
     compileOnly files('libs/Baubles-1.12-1.5.2.jar')

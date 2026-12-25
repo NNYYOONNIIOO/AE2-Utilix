@@ -66,9 +66,9 @@ public class ItemProductReturnCard extends UpgradeCardItem implements IAE2Utilix
         TileEntity te = world.getTileEntity(pos);
 
         if (te instanceof IPartHost) {
-            SelectedPart sp = ((IPartHost) te).selectPartWorld(new Vec3d(hitX, hitY, hitZ));
-            if (sp.part instanceof ae2.api.upgrades.IUpgradeableObject) {
-                upgrades = ((ae2.api.upgrades.IUpgradeableObject) sp.part).getUpgrades();
+            SelectedPart sp = ((IPartHost) te).selectPartLocal(new Vec3d(hitX, hitY, hitZ));
+            if (sp.part() instanceof ae2.api.upgrades.IUpgradeableObject target) {
+                upgrades = target.getUpgrades();
             }
         } else if (te instanceof ae2.api.upgrades.IUpgradeableObject) {
             upgrades = ((ae2.api.upgrades.IUpgradeableObject) te).getUpgrades();
